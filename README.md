@@ -19,6 +19,8 @@ Quint adds music sources to the music card of a jailbroken PS5. Each source is a
 
 ## Addons
 
+Quint itself brings no addons: you pick the ones you want in its Store.
+
 | | Addon | What it does | State |
 |:-:|---|---|---|
 | <img src="addons/icons/ytmusic.png" width="48" alt=""> | **YT Music** | Mixes right away; your liked music and playlists after logging in | Works |
@@ -27,7 +29,7 @@ Quint adds music sources to the music card of a jailbroken PS5. Each source is a
 | <img src="addons/icons/radio.png" width="48" alt=""> | **Radio** | Thousands of stations by country and genre, with song titles and favourites. No account | New |
 | <img src="addons/icons/gta6.png" width="48" alt=""> | **GTA VI Radio** | Not a source but a place to listen: Quint becomes a station on the radio wheel in GTA VI and plays whatever your other addons play | Works, for game version 01.002.001 |
 | <img src="addons/icons/subsonic.png" width="48" alt=""> | **Network Music** | Your own music from a Subsonic server such as Navidrome (http only) | Tested on a PC only |
-| <img src="addons/icons/pip.png" width="48" alt=""> | **Picture-in-Picture** | Video from your phone in a small window over the game, with subtitles. Comes as its own `.qnt` file | New |
+| <img src="addons/icons/pip.png" width="48" alt=""> | **Picture-in-Picture** | Video from your phone in a small window over the game, with subtitles | New |
 
 <p align="center">
   <img src="docs/images/addons.png" width="49%" alt="The Quint page with the installed addons">
@@ -45,7 +47,7 @@ You need a jailbroken PS5 with an ELF loader on port 9021.
 1. Download `quint.elf` from the [latest release](../../releases/latest).
 2. Send it to the ELF loader, or run it from a USB drive with your payload manager.
 3. The menus restart, and a **Quint** tile appears on the home screen.
-4. Open the tile, go to **Store** and install the addons you want. Addons in `.qnt` files on a USB drive show up there too.
+4. Open the tile, go to **Store** and install the addons you want. They come from [quint-addons](https://github.com/HyenaTube/quint-addons), so this needs internet. Or download the `.qnt` files there, put them on a USB drive, not into a folder, and press **Look now**.
 5. For Spotify and YT Music, open the addon in **My addons** and press **Log in with a code**. You enter the code on your phone or PC.
 6. Open the music card and pick your addon in the list of sources.
 
@@ -67,10 +69,10 @@ It takes the place of a hidden station and changes only the running game, not it
 ## Video over your game
 
 1. Install **Picture-in-Picture** and start a game. The window only shows over a game or app, not on the home screen.
-2. In an app on your phone that casts, pick **PS5 Picture-in-Picture**, or the name from **Settings** with "Video" behind it.
+2. In an app on your phone that casts, pick the PS5. It is called **PS5 Picture-in-Picture**, or has the name from **Settings** with "Video" behind it.
 3. On the addon's page in **My addons** you drag the window where you want it, resize it, jump in the video, and choose sound and subtitles. That page opens only on the PS5.
 
-- **With Cast installed too**, phones show one PS5 for DLNA: music goes to the music card, video to the window. Each addon also works alone.
+- **With Cast installed too**, DLNA apps show one PS5, under the name of Cast (**PS5**, or the name from **Settings**): music goes to the music card, video to the window. Each addon also works alone.
 - **DLNA is the better way** if the app has it: the PS5 gets the original file with its subtitles and fonts.
 - **VLC 3** casts, but never sends subtitles.
 - **Google Cast** only works in apps that do not ask for a certificate from Google. Chrome, YouTube and protected (DRM) streams do not work.
@@ -100,7 +102,7 @@ An addon is a separate program that talks to the core over a small HTTP API. It 
 |---|---|
 | `core/` | The core: state, API, addon store, sound settings (C++, no dependencies) |
 | `addons/` | The addons, and in `common/` the code they share |
-| `console/` | What is specific to the PS5: the card, sound, `quint.elf` |
+| `console/` | What is specific to the PS5: the card, sound, and `quint.elf`, which holds the core, the menu part and the store |
 | `api/openapi.json` | The API for addons |
 | `web/` | The page behind the Quint tile |
 | `tools/` | Packs addons into `.qnt` files, makes stores and releases |
@@ -116,6 +118,7 @@ On Ubuntu, or Ubuntu in WSL, with clang 18, make, Python 3, the [PS5 payload SDK
 ```bash
 make all unit     # build for the PC and run the C++ tests
 make quint        # build ~/ps5-build/music-bridge/quint.elf
+make store        # build the addons; tools/qnt.mjs makes .qnt files of them
 make pip          # build the addon Picture-in-Picture; see addons/pip/build.sh for its libraries
 npm test          # test against the real core; needs Node 24 and internet
 ```

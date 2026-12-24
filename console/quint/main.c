@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// quint.elf, the one file to run. It holds the core, the part for the menus and the addons of the store:
-//   1. ends a running Quint, 2. writes the store, 3. starts the core and the menu part through the ELF loader,
+// quint.elf, the one file to run. It holds the core, the part for the menus and the store, but no addons:
+//   1. ends a running Quint, 2. writes the program of the store, 3. starts the core and the menu part through the ELF loader,
 //   4. puts a tile on the home screen that opens the addon page (steps from ps5-airplay, see NOTICE).
 // Installed addons and their settings stay. Log: quint.log.
 // A newer one that Quint downloaded (DIR/update) takes over first, so the file on the USB drive may stay as it is.
@@ -37,25 +37,7 @@ FILE_IN(icon, "console/quint/icon0.png")
 /* From the build folder (-Wa,-I). */
 FILE_IN(core, "ps5mb-core.elf")
 FILE_IN(menus, "inject.elf")
-FILE_IN(subsonic_elf, "addon-subsonic.elf")
-FILE_IN(cast_elf, "addon-cast.elf")
-FILE_IN(spotify_elf, "addon-spotify.elf")
-FILE_IN(ytmusic_elf, "addon-ytmusic.elf")
-FILE_IN(radio_elf, "addon-radio.elf")
-FILE_IN(gta6_elf, "addon-gta6.elf")
 FILE_IN(online_elf, "addon-online.elf")
-FILE_IN(subsonic_json, "store/subsonic/addon.json")
-FILE_IN(cast_json, "store/cast/addon.json")
-FILE_IN(spotify_json, "store/spotify/addon.json")
-FILE_IN(ytmusic_json, "store/ytmusic/addon.json")
-FILE_IN(radio_json, "store/radio/addon.json")
-FILE_IN(gta6_json, "store/gta6/addon.json")
-FILE_IN(gta6_icon, "store/gta6/icon.png")
-FILE_IN(subsonic_icon, "store/subsonic/icon.png")
-FILE_IN(cast_icon, "store/cast/icon.png")
-FILE_IN(spotify_icon, "store/spotify/icon.png")
-FILE_IN(ytmusic_icon, "store/ytmusic/icon.png")
-FILE_IN(radio_icon, "store/radio/icon.png")
 
 typedef struct { char skip[45]; char message[3075]; } notify_request_t;
 int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
@@ -239,14 +221,21 @@ static int move_in(void) {
     return 1;
 }
 
-/* An installed addon from before the move still looks into the old folder. One of another store stays as it is. */
-static int from_elsewhere(const char *path) {
-    char text[4096];
+/* Up to 0.5.1 this file held the addons and wrote them to DIR/store. Those copies are only in the way now: what is
+ * installed is in DIR/addons, with its settings. One of another store stays. */
+static void unbundle(const char *id) {
+    static const char *const files[] = {"addon.elf", "icon.png", "addon.json"};
+    char path[128], text[4096];
+    snprintf(path, sizeof path, DIR "/store/%s/addon.json", id);
     FILE *f = fopen(path, "rb");
-    if (!f) return 1;
+    if (!f) return;
     text[fread(text, 1, sizeof text - 1, f)] = 0;
     fclose(f);
-    return strstr(text, "\"origin\":\"http") != NULL;
+    if (strstr(text, "\"origin\"")) return;
+    for (int i = 0; i < 3; i++) { snprintf(path, sizeof path, DIR "/store/%s/%s", id, files[i]); unlink(path); }
+    snprintf(path, sizeof path, DIR "/store/%s", id);
+    rmdir(path);
+    printf("old copy of %s removed\n", id);
 }
 
 int main(void) {
@@ -258,26 +247,10 @@ int main(void) {
     if (folder(DIR) || !freopen(DIR "/quint.log", "w", stdout)) { toast("Quint: cannot write to " DIR); return 1; }
     setvbuf(stdout, NULL, _IONBF, 0);
     if (moved) printf(moved > 0 ? "moved here from " OLD "\n" : "could not move " OLD ": %s\n", strerror(problem));
-    int bad = folder(DIR "/store");
-#define ADDON(id) \
-    bad |= folder(DIR "/store/" #id) || put(DIR "/store/" #id "/addon.elf", id##_elf_data, id##_elf_end) || \
-        put(DIR "/store/" #id "/icon.png", id##_icon_data, id##_icon_end) || put(DIR "/store/" #id "/addon.json", id##_json_data, id##_json_end);
-    ADDON(cast)
-    ADDON(subsonic)
-    ADDON(spotify)
-    ADDON(ytmusic)
-    ADDON(radio)
-    ADDON(gta6)
-#define UPDATE(id) \
-    if (moved > 0 && !from_elsewhere(DIR "/addons/" #id "/addon.json")) \
-        bad |= put(DIR "/addons/" #id "/addon.elf", id##_elf_data, id##_elf_end) || put(DIR "/addons/" #id "/icon.png", id##_icon_data, id##_icon_end) || put(DIR "/addons/" #id "/addon.json", id##_json_data, id##_json_end);
-    UPDATE(cast)
-    UPDATE(subsonic)
-    UPDATE(spotify)
-    UPDATE(ytmusic)
-    UPDATE(radio)
+    static const char *const old[] = {"cast", "subsonic", "spotify", "ytmusic", "radio", "gta6"};
+    for (int i = 0; i < 6; i++) unbundle(old[i]);
+    /* The store is a part of Quint, its addons are not: they come from the internet or a USB drive. */
     if (folder(DIR "/online") || put(DIR "/online/helper.elf", online_elf_data, online_elf_end)) printf("no online store: %s\n", strerror(errno));
-    printf("store %s\n", bad ? "not complete, is the disk full?" : "ready");
     if (start(core_data, core_end)) return stop_with("Quint: no ELF loader on port 9021");
     if (wait_for(38600)) return stop_with("Quint: the core did not start");
     printf("core runs\n");

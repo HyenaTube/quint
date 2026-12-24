@@ -61,7 +61,7 @@ $(patsubst %,$(BUILD)/addon-%,$(RUST) $(HELPER)): $(BUILD)/addon-%: $(RUST_SRC) 
 	bash addons/rust/build.sh pc $* $@
 $(patsubst %,$(BUILD)/addon-%.elf,$(RUST) $(HELPER)): $(BUILD)/addon-%.elf: $(RUST_SRC) | $(BUILD)
 	bash addons/rust/build.sh ps5 $* $@
-# Needs the video libraries (addons/pip/build.sh), and is too big for quint.elf: it comes as a .qnt file of its own.
+# Needs the video libraries (addons/pip/build.sh), so it is not in "store".
 PIP_SRC := $(shell find addons/pip -type f) core/json.cpp addons/common/addon.hpp $(wildcard console/inject/*.h) $(HDRS)
 $(BUILD)/addon-pip: $(PIP_SRC) | $(BUILD)
 	bash addons/pip/build.sh pc $@
@@ -71,15 +71,17 @@ addon-pip: $(BUILD)/addon-pip
 pip: $(BUILD)/addon-pip.elf tools/addons.json addons/icons/pip.png
 	mkdir -p $(BUILD)/store/pip && cp addons/icons/pip.png $(BUILD)/store/pip/icon.png && ln -f $(BUILD)/addon-pip.elf $(BUILD)/store/pip/addon.elf
 	python3 -I -c 'import json,sys; json.dump(dict(json.load(open("tools/addons.json"))["pip"], id="pip", author="Quint"), open(sys.argv[1], "w"))' $(BUILD)/store/pip/addon.json
-# The one file to run on the console (console/quint/main.c).
+# The addons for tools/qnt.mjs, which makes .qnt files of them. They are not in quint.elf.
+store: $(patsubst %,$(BUILD)/addon-%.elf,$(ADDONS) $(RUST)) tools/addons.json $(wildcard addons/icons/*.png)
+	for i in $(ADDONS) $(RUST); do mkdir -p $(BUILD)/store/$$i && cp addons/icons/$$i.png $(BUILD)/store/$$i/icon.png && ln -f $(BUILD)/addon-$$i.elf $(BUILD)/store/$$i/addon.elf && python3 -I -c 'import json,sys; json.dump(dict(json.load(open("tools/addons.json"))[sys.argv[1]], id=sys.argv[1], author="Quint"), open(sys.argv[2], "w"))' $$i $(BUILD)/store/$$i/addon.json || exit 1; done
+# The one file to run on the console (console/quint/main.c): core, menus and store.
 quint: $(BUILD)/quint.elf
 $(BUILD)/inject.elf: $(wildcard console/inject/*) | $(BUILD)
 	bash console/inject/build.sh $@
-$(BUILD)/quint.elf: $(wildcard console/quint/*) core/version.h $(BUILD)/inject.elf $(BUILD)/ps5mb-core.elf $(patsubst %,$(BUILD)/addon-%.elf,$(ADDONS) $(RUST) $(HELPER)) tools/addons.json $(wildcard addons/icons/*.png) Makefile
-	for i in $(ADDONS) $(RUST); do mkdir -p $(BUILD)/store/$$i && cp addons/icons/$$i.png $(BUILD)/store/$$i/icon.png && ln -f $(BUILD)/addon-$$i.elf $(BUILD)/store/$$i/addon.elf && python3 -I -c 'import json,sys; json.dump(dict(json.load(open("tools/addons.json"))[sys.argv[1]], id=sys.argv[1], author="Quint"), open(sys.argv[2], "w"))' $$i $(BUILD)/store/$$i/addon.json || exit 1; done
+$(BUILD)/quint.elf: $(wildcard console/quint/*) core/version.h $(BUILD)/inject.elf $(BUILD)/ps5mb-core.elf $(BUILD)/addon-online.elf Makefile
 	$(PS5_PAYLOAD_SDK)/bin/prospero-clang -O2 -s -Wall -Wextra -Wa,-I$(BUILD) console/quint/main.c -lSceNet -lSceNetCtl -lSceIpmi -lSceAppInstUtil -lSceSystemService -lSceUserService -lkernel_sys -o $@
 $(BUILD):
 	mkdir -p $@
 clean:
 	rm -f $(BUILD)/voice-test $(BUILD)/ps5mb-core $(BUILD)/unit $(BUILD)/ps5mb-core.elf $(BUILD)/ps5mb-demo $(BUILD)/ps5mb-demo.elf
-.PHONY: pip addon-pip quint all unit ps5check clean
+.PHONY: store pip addon-pip quint all unit ps5check clean

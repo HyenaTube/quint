@@ -556,7 +556,7 @@ void App::startInstalled() {
     if (!opt_.packages) return;
     for (const auto& id : opt_.packages->installed())
         if (opt_.disabled.count(id)) continue;
-        // A newer Quint brought a newer one along.
+        // A newer one waits in the store folder.
         else if (prefs_.find("autoUpdate")->boolean() && opt_.packages->updatable(id) && opt_.packages->install(id).empty()) continue;
         else if (const auto a = addons_.find(id); a == addons_.end() || !reachable(a->second)) opt_.packages->start(id);
 }

@@ -183,10 +183,10 @@ function newer(a, b) {
   for (let x = n(a), y = n(b), i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return false;
 }
-/* What is on the console, and what the online store has beyond that. */
+/* What is on the console, installed or not, and what the online store has beyond that. */
 function offers() {
   const all = {};
-  packages.filter((p) => p.available).forEach((p) => { all[p.id] = p; });
+  packages.forEach((p) => { all[p.id] = p; });
   online.addons.forEach((o) => {
     const here = packages.find((p) => p.id === o.id);
     if (!here) all[o.id] = Object.assign({ installedVersion: null, online: true }, o);
