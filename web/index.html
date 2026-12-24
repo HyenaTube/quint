@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     The page behind the Quint tile. The core puts it into the program and fills in the key when it hands it out. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quint</title>
+<style>
+:root { --ground: #12151a; --raised: #1d222a; --line: #2b323d; --text: #f4f1ea; --quiet: #a6adb8; --amber: #ffb454; --bad: #ff8c82; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { overflow-y: scroll; background: var(--ground); }
+body { background: var(--ground); color: var(--text); font: 22px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; padding: 44px 56px 140px; }
+header, main { max-width: 1400px; margin: 0 auto; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 56px; margin-bottom: 56px; }
+.brand { display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: 700; letter-spacing: -.02em; }
+.bars { display: flex; align-items: center; gap: 5px; height: 44px; }
+.bars i { width: 8px; border-radius: 4px; background: var(--amber); }
+nav { display: flex; flex-wrap: wrap; gap: 8px; }
+h1 { font-size: 44px; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; }
+h2 { font-size: 26px; line-height: 1.3; font-weight: 600; }
+section { margin-bottom: 60px; }
+section > h2 { margin-bottom: 8px; }
+li { list-style: none; }
+button, input, select { font: inherit; color: inherit; min-height: 58px; border-radius: 29px; border: 0; background: var(--raised); padding: 8px 28px; }
+input, select { border-radius: 10px; padding: 8px 18px; box-shadow: inset 0 0 0 2px var(--line); }
+button { cursor: pointer; }
+button:hover { background: var(--line); }
+button.main { background: var(--amber); color: #1f1504; font-weight: 600; }
+button.main:hover { background: #ffc67d; }
+button[disabled] { opacity: .5; cursor: default; }
+:focus-visible { outline: 4px solid var(--text); outline-offset: 4px; }
+nav button { background: none; color: var(--quiet); font-size: 24px; }
+nav button[aria-current=page] { color: var(--text); background: var(--raised); }
+.quiet { color: var(--quiet); font-size: 20px; overflow-wrap: anywhere; }
+.on { color: var(--amber); }
+.bad { color: var(--bad); }
+.actions { display: flex; flex-wrap: wrap; gap: 14px; }
+
+
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 40px 36px; margin-top: 24px; }
+.shelf button { display: block; width: 100%; text-align: left; background: none; border-radius: 22px; padding: 0; }
+.art { display: block; width: 100%; aspect-ratio: 1; border-radius: 22px; margin-bottom: 14px; }
+.noicon { display: grid; place-items: center; background: var(--raised); font-size: 72px; font-weight: 600; }
+.shelf .open { display: block; margin-top: 14px; padding: 10px 0; text-align: center; font-size: 20px; border-radius: 999px; background: var(--raised); }
+.shelf b { display: block; font-size: 24px; font-weight: 600; line-height: 1.3; }
+.off .art { filter: grayscale(1); opacity: .45; }
+
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; padding: 26px 0; border-top: 1px solid var(--line); }
+.first > .line:first-child, ul.first > .line:first-child { border-top: 0; padding-top: 0; }
+.line > .what { flex: 1 1 460px; min-width: 0; }
+.line .art { width: 104px; height: 104px; border-radius: 18px; margin: 0; flex: none; }
+.line .noicon { font-size: 44px; }
+.line input, .line select { width: 420px; max-width: 100%; }
+label, .label { font-size: 24px; font-weight: 600; }
+.code { font-size: 40px; font-weight: 600; letter-spacing: .04em; }
+.info { white-space: pre-wrap; user-select: text; overflow-wrap: anywhere; }
+.about { display: flex; flex-wrap: wrap; align-items: center; gap: 24px 40px; margin: 28px 0 44px; }
+.about .art { width: 200px; height: 200px; margin: 0; flex: none; }
+.about > div { flex: 1 1 500px; min-width: 0; }
+.about .actions { margin-top: 22px; }
+
+[role=switch] { position: relative; width: 104px; padding: 0; }
+[role=switch]::after { content: ""; position: absolute; top: 7px; left: 7px; width: 44px; height: 44px; border-radius: 50%; background: var(--quiet); transition: left .12s; }
+[role=switch][aria-checked=true] { background: var(--amber); }
+[role=switch][aria-checked=true]::after { left: 53px; background: #1f1504; }
+[aria-pressed=true] { background: var(--amber); color: #1f1504; font-weight: 600; }
+
+.mixer { display: flex; flex-wrap: wrap; gap: 32px 72px; align-items: center; margin-top: 28px; }
+.eq { flex: 1 1 560px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; text-align: center; }
+.presets { flex: 0 1 260px; display: grid; gap: 14px; }
+.eq button { width: 72px; padding: 0; font-size: 30px; line-height: 1; }
+.track { position: relative; height: 240px; margin: 16px auto; width: 72px; }
+.track::before { content: ""; position: absolute; left: 34px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--line); }
+.track::after { content: ""; position: absolute; left: 18px; right: 18px; top: 119px; height: 2px; background: var(--line); }
+.track i { position: absolute; left: 34px; width: 4px; background: var(--amber); z-index: 1; }
+.track b { position: absolute; left: 10px; width: 52px; height: 22px; margin-top: -11px; border-radius: 11px; background: var(--text); z-index: 2; }
+#note { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); max-width: min(1000px, 90vw); background: var(--text); color: var(--ground); border-radius: 14px; padding: 16px 28px; z-index: 3; }
+#note:empty { display: none; }
+@media (max-width: 800px) { body { padding: 24px 20px 120px; font-size: 18px; } header { margin-bottom: 32px; } .about .art { width: 120px; height: 120px; } h1 { font-size: 30px; } .shelf { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 24px 18px; } .eq { flex-basis: 100%; gap: 6px; } .presets { flex: 1 1 100%; grid-template-columns: 1fr 1fr; } .eq button, .track { width: 56px; } .track::before, .track i { left: 26px; } .track b { left: 4px; width: 48px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="bars" aria-hidden="true"><i style="height:18px"></i><i style="height:32px"></i><i style="height:44px"></i><i style="height:32px"></i><i style="height:18px"></i></span>Quint</div>
+  <nav id="nav" aria-label="Pages"></nav>
+</header>
+<main id="main"></main>
+<div id="note" role="status"></div>
+<script>
+'use strict';
+const KEY = '__KEY__', main = document.getElementById('main'), note = document.getElementById('note');
+const PAGES = [['addons', 'My addons'], ['store', 'Store'], ['sound', 'Sound'], ['quint', 'Settings']];
+const BANDS = ['60 Hz', '230 Hz', '910 Hz', '3.6 kHz', '14 kHz'];
+const PRESETS = { Flat: [0, 0, 0, 0, 0], Bass: [8, 4, 0, 0, 0], Voices: [-4, 0, 4, 4, 0], Treble: [0, 0, 0, 4, 6], Lively: [6, 2, -2, 2, 4], 'Late night': [-6, -2, 0, 2, 0] };
+let view = 'addons', open = null, addons = [], packages = [], online = { addons: [], sources: [], files: [], quint: {} }, prefs = null, song = null, fields = [], since = 0, noteTimer, saveTimer, waiting = {}, asked = null;
+
+/* Text always goes in as text, so nothing an addon sends can become markup. */
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props) if (k in e && k !== 'list') e[k] = props[k]; else e.setAttribute(k, props[k]);
+  e.append(...kids.filter((k) => k !== null));
+  return e;
+}
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  const v = r.status === 204 ? null : await r.json();
+  if (!r.ok) throw new Error(v.error.message);
+  return v;
+}
+function say(text) { note.textContent = text; clearTimeout(noteTimer); noteTimer = setTimeout(() => { note.textContent = ''; }, 6000); }
+const button = (text, run, kind, props) => el('button', Object.assign({ type: 'button', className: kind || '', onclick: async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try { await run(); } catch (x) { say(x.message); }
+  b.disabled = false;
+} }, props), text);
+const go = (to, id) => { view = to; open = id || null; asked = null; scrollTo(0, 0); return load(); };
+const quiet = (text) => el('p', { className: 'quiet' }, text);
+/* One setting: what it is on the left, the control on the right. */
+const line = (name, help, control, id) => el('div', { className: 'line' }, el('div', { className: 'what' }, el(id ? 'label' : 'p', id ? { htmlFor: id } : { className: 'label' }, name), help ? quiet(help) : null), control);
+const flip = (id, on, run) => button('', run, '', { id, role: 'switch', 'aria-checked': String(on) });
+
+/* One entry per addon: what is installed and what is running, together. */
+function mine() {
+  const all = {};
+  packages.filter((p) => p.installedVersion !== null).forEach((p) => { all[p.id] = Object.assign({}, p, { installed: true }); });
+  addons.forEach((a) => { all[a.id] = Object.assign({ enabled: true }, all[a.id], a, { running: a.reachable }); });
+  return Object.values(all).sort((a, b) => a.name.localeCompare(b.name));
+}
+const base = (a) => '/v1/addons/' + encodeURIComponent(a.id);
+const icon = (a) => a.hasIcon ? el('img', { className: 'art', src: '/icons/' + encodeURIComponent(a.id) + '.png', alt: '' }) : el('span', { className: 'art noicon', 'aria-hidden': 'true' }, a.name.slice(0, 1));
+const isOn = (a) => a.active && song && song.state === 'playing';
+const stateOf = (a) => !a.enabled ? ['Off', ''] : !a.running ? ['Not running', ' bad'] : isOn(a) ? ['Playing', ' on'] : ['Ready', ''];
+
+function shelf(list) {
+  return el('section', {}, el('h1', {}, 'My addons'), quiet('Press an addon to open its settings, log in, or turn it off.'), el('ul', { className: 'shelf' }, ...list.map(tile)));
+}
+function tile(a) {
+  const s = stateOf(a);
+  const b = button('', () => go('addon', a.id), a.enabled ? '' : 'off', { 'data-k': 'addon ' + a.id });
+  b.replaceChildren(icon(a), el('b', {}, a.name), el('span', { className: 'quiet' + s[1] }, s[0]), el('span', { className: 'open' }, 'Settings'));
+  return el('li', {}, b);
+}
+function addonPage(a) {
+  const removing = asked === a.id, s = stateOf(a);
+  return [button('Back', () => go('addons')),
+    el('div', { className: 'about' + (a.enabled ? '' : ' off') }, icon(a), el('div', {}, el('h1', {}, a.name), el('p', { className: 'quiet' + s[1] }, s[0] + (a.installedVersion ? ', version ' + a.installedVersion : '')), a.description ? el('p', {}, a.description) : null,
+      el('div', { className: 'actions' },
+        button(a.enabled ? 'Turn off' : 'Turn on', async () => { await api('PUT', base(a) + '/enabled', { enabled: !a.enabled }); await load(); }),
+        a.installed ? button(removing ? 'Uninstall and forget login?' : 'Uninstall', async () => {
+          if (!removing) { asked = a.id; return draw(); }
+          await api('DELETE', '/v1/packages/' + encodeURIComponent(a.id));
+          say(a.name + ' was uninstalled');
+          await go('addons');
+        }) : null))),
+    ...(a.enabled && a.running ? fields.map(fieldLine) : [])];
+}
+function fieldLine(f, i) {
+  const id = 'f' + i;
+  const send = async (value) => {
+    const r = await api('POST', '/v1/addons/' + encodeURIComponent(open) + '/settings', value === undefined ? { key: f.key } : { key: f.key, value });
+    waiting[r.id] = f;
+  };
+  if (f.type === 'info') return el('div', { className: 'line' }, el('div', { className: 'what' }, el('p', { className: 'label' }, f.label), f.help ? quiet(f.help) : null, el('p', { className: 'info' + (f.key === 'code' ? ' code' : '') }, f.value || '')));
+  if (f.type === 'button') return line(f.help ? f.label : '', f.help, button(f.label, () => send(), /^log in/i.test(f.label) ? 'main' : ''));
+  if (f.type === 'toggle') return line(f.label, f.help, flip(id, f.value, () => send(!f.value)), id);
+  if (f.type === 'choice') return line(f.label, f.help, el('select', { id, onchange: (e) => send(e.target.value).catch((x) => say(x.message)) }, ...f.options.map((o) => el('option', { value: o, selected: o === f.value }, o))), id);
+  return textLine(id, f.label, f.help, { type: f.type, value: f.type === 'text' ? f.value : '', placeholder: f.type === 'password' && f.value ? 'Saved. Type to replace it.' : '' }, 'Save', send);
+}
+function textLine(id, name, help, props, action, send) {
+  const input = el('input', Object.assign({ id, autocomplete: 'off', spellcheck: false }, props));
+  return line(name, help, el('form', { className: 'actions', onsubmit: (e) => { e.preventDefault(); input.blur(); send(input.value).catch((x) => say(x.message)); } }, input, el('button', { type: 'submit' }, action)), id);
+}
+
+/* Numbers in versions count as numbers: 1.10 comes after 1.9. */
+function newer(a, b) {
+  const n = (v) => (v || '').split(/\D+/).map(Number);
+  for (let x = n(a), y = n(b), i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+/* What is on the console, and what the online store has beyond that. */
+function offers() {
+  const all = {};
+  packages.filter((p) => p.available).forEach((p) => { all[p.id] = p; });
+  online.addons.forEach((o) => {
+    const here = packages.find((p) => p.id === o.id);
+    if (!here) all[o.id] = Object.assign({ installedVersion: null, online: true }, o);
+    else if (newer(o.version, here.version) && (here.installedVersion === null || newer(o.version, here.installedVersion))) all[o.id] = Object.assign({}, here, o, { online: true, hasIcon: here.hasIcon || o.hasIcon });
+  });
+  return Object.values(all).sort((a, b) => a.name.localeCompare(b.name));
+}
+const host = (url) => { try { return new URL(url).host; } catch (x) { return url; } };
+const WARNING = 'An addon is a program that can do everything on this console. Only install it if you trust whoever made it.';
+function offerLine(a, more, asking, action) {
+  return el('li', { className: 'line' }, icon(a), el('div', { className: 'what' }, el('h2', {}, a.name), el('p', {}, a.description), quiet([a.author, a.version && 'version ' + a.version].filter(Boolean).join(', ') + (more ? '. ' + more : '')), asking ? el('p', { className: 'bad' }, WARNING) : null), action);
+}
+function storeLine(p) {
+  const has = p.installedVersion !== null, update = has && newer(p.version, p.installedVersion), foreign = p.online && !p.own, key = p.id + ' ' + p.version, asking = asked === key;
+  return offerLine(p, foreign ? 'From ' + host(p.source) + ', not made or checked by Quint' : '', asking, has && !update ? el('span', { className: 'quiet' }, 'Installed') : button(asking ? 'I trust it, install' : update ? 'Update' : 'Install', async () => {
+    if (foreign && !asking) { asked = key; return draw(); }
+    asked = null;
+    await api('POST', (p.online ? '/v1/online/' : '/v1/packages/') + encodeURIComponent(p.id) + '/install', {});
+    if (!p.online) say(p.name + (update ? ' was updated' : ' was installed'));
+    await load();
+  }, 'main', { 'data-k': 'get ' + p.id }));
+}
+/* Addons in .qnt files that somebody put on a USB drive. */
+function fileLine(f) {
+  const has = packages.find((p) => p.id === f.id && p.installedVersion !== null), asking = asked === f.path;
+  return offerLine(f, f.path + (has ? '. Version ' + has.installedVersion + ' is installed' : ''), asking, button(asking ? 'I trust it, install' : has ? 'Replace' : 'Install', async () => {
+    if (!asking) { asked = f.path; return draw(); }
+    asked = null;
+    await api('POST', '/v1/online/file', { path: f.path });
+    await load();
+  }, 'main', { 'data-k': 'file ' + f.path }));
+}
+const working = () => online.state === 'working';
+const look = (text) => button(working() ? 'Working' : text, async () => { await api('POST', '/v1/online/refresh', {}); await load(); }, '', { disabled: working(), 'data-k': 'look' });
+function storePage() {
+  const all = offers();
+  return [all.length ? el('ul', { className: 'first' }, ...all.map(storeLine)) : el('p', {}, 'Nothing here yet. Look for new addons below.'),
+    ...(online.files.length ? [el('section', { style: 'margin-top: 60px' }, el('h2', {}, 'On your USB drive'), el('ul', {}, ...online.files.map(fileLine)))] : []),
+    line('Look for new addons', online.message || 'Also finds .qnt files on a USB drive.', look('Look now'))];
+}
+
+/* What was just pressed shows at once; the core gets it when the pressing stops. */
+function change(more) {
+  Object.assign(prefs, more);
+  draw();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = 0; api('PUT', '/v1/preferences', { bands: prefs.bands, mono: prefs.mono, boost: prefs.boost }).catch((x) => { say(x.message); load(); }); }, 350);
+}
+function soundPage() {
+  const same = (a) => a.every((v, i) => v === prefs.bands[i]);
+  const band = (name, i) => {
+    const v = prefs.bands[i], place = 120 - v * 9, set = (to) => change({ bands: prefs.bands.map((b, n) => n === i ? Math.max(-12, Math.min(12, to)) : b) });
+    return el('div', { role: 'group', 'aria-label': name }, button('+', () => set(v + 2), '', { 'aria-label': name + ' up', 'data-k': 'up' + i }),
+      el('div', { className: 'track', 'aria-hidden': 'true' }, el('i', { style: 'top:' + Math.min(place, 120) + 'px;height:' + Math.abs(v) * 9 + 'px' }), el('b', { style: 'top:' + place + 'px' })),
+      button('−', () => set(v - 2), '', { 'aria-label': name + ' down', 'data-k': 'down' + i }), el('p', { style: 'margin-top:14px' }, name), el('p', { className: 'quiet', role: 'status' }, (v > 0 ? '+' : '') + v + ' dB'));
+  };
+  return [el('section', {}, el('h2', {}, 'Equaliser'), quiet('For all music that plays through Quint, also on the radio in GTA VI.'), el('div', { className: 'mixer' }, el('div', { className: 'eq' }, ...BANDS.map(band)),
+      el('div', { className: 'presets', role: 'group', 'aria-label': 'Presets' }, ...Object.entries(PRESETS).map(([name, bands]) => button(name, () => change({ bands: [...bands] }), '', { 'aria-pressed': String(same(bands)) }))))),
+    line('Mono', 'Both sides the same. For one earbud or one speaker.', flip('mono', prefs.mono, () => change({ mono: !prefs.mono })), 'mono'),
+    line('Louder', 'For music that drowns in the game. Loud places are softened, so nothing cracks.', el('div', { className: 'actions' }, ...[['Off', 0], ['A bit', 3], ['More', 6], ['Most', 9]].map(([name, dB]) => button(name, () => change({ boost: dB }), '', { 'aria-pressed': String(prefs.boost === dB), 'data-k': 'boost' + dB }))))];
+}
+
+function quintPage() {
+  const q = online.quint, set = async (more) => { await api('PUT', '/v1/preferences', more); await load(); };
+  const sources = async (list) => { await api('PUT', '/v1/online/sources', { sources: list }); await load(); await api('POST', '/v1/online/refresh', {}); };
+  const fresh = q.offered && newer(q.offered, q.version), sure = asked === 'restart';
+  const state = online.message || (q.ready ? 'Version ' + q.ready + ' is downloaded and starts the next time you run Quint.' : fresh ? 'Version ' + q.offered + ' is out.' : q.offered ? 'This is the newest version.' : online.read ? 'Could not find out if there is a newer version.' : 'Not checked yet.');
+  return [el('section', { className: 'first' }, textLine('name', 'Name of this PS5', 'What your phone shows, for example when you cast.', { type: 'text', maxLength: 60, value: prefs.deviceName || '', placeholder: 'PS5' }, 'Save', async (v) => { await set({ deviceName: v.trim() || null }); say('Saved. Search again on your phone.'); })),
+    el('section', {}, el('h2', {}, 'Updates'),
+      line('Update by itself', 'Quint and its own addons. An addon waits until it has stopped playing, a new Quint until you run it the next time. Addons of other stores are left to you.', flip('auto', prefs.autoUpdate, () => set({ autoUpdate: !prefs.autoUpdate })), 'auto'),
+      line('Quint ' + q.version, state, el('div', { className: 'actions' },
+        q.ready ? button(sure ? 'The menus restart. Go?' : 'Start it now', async () => { if (!sure) { asked = 'restart'; return draw(); } asked = null; await api('POST', '/v1/online/restart', {}); say('Quint ' + q.ready + ' is starting'); }, 'main', { 'data-k': 'restart' })
+          : fresh ? button('Download', async () => { await api('POST', '/v1/online/quint', {}); await load(); }, 'main', { disabled: working() }) : null, look('Check now')))),
+    el('section', {}, el('h2', {}, 'Stores of other people'),
+      textLine('source', 'Add a store', 'The address of its catalogue. Its addons then show up in the Store. Quint does not check them.', { type: 'text', placeholder: 'https://' }, 'Add', async (v) => { if (v.trim()) await sources([...new Set([...online.sources, v.trim()])]); }),
+      ...online.sources.map((s) => line(host(s), s, button('Remove', () => sources(online.sources.filter((x) => x !== s)), '', { 'aria-label': 'Remove ' + s })))),
+    quiet('Quint is free software under the GPL 3.0 and comes without any warranty. It is not made by, or connected to, Sony or any music service.')];
+}
+
+const keyOf = (e) => e && (e.id || (e.getAttribute && e.getAttribute('data-k')) || (e.tagName === 'BUTTON' ? e.textContent : ''));
+function draw() {
+  const list = mine(), focused = main.contains(document.activeElement) ? keyOf(document.activeElement) : '';
+  for (const [id] of PAGES) document.getElementById('tab-' + id)[id === (view === 'addon' ? 'addons' : view) ? 'setAttribute' : 'removeAttribute']('aria-current', 'page');
+  const addon = view === 'addon' && list.find((a) => a.id === open);
+  const body = view === 'store' ? storePage() : view === 'sound' ? soundPage() : view === 'quint' ? quintPage() : addon ? addonPage(addon)
+    : [list.length ? shelf(list) : el('section', {}, el('h1', {}, 'No addons yet'), el('p', { style: 'margin: 10px 0 24px' }, 'An addon brings its own music: YT Music, Spotify, radio, or your phone.'), button('Open the store', () => go('store'), 'main'))];
+  main.replaceChildren(...body.filter(Boolean));
+  if (focused) { const again = [...main.querySelectorAll('button, input, select')].filter((b) => keyOf(b) === focused); if (again.length === 1) again[0].focus(); }
+}
+async function load() {
+  const [a, p, o, s, f] = await Promise.all([api('GET', '/v1/addons'), api('GET', '/v1/packages'), api('GET', '/v1/online'), api('GET', '/v1/state'), api('GET', '/v1/preferences')]);
+  addons = a.addons;
+  packages = p.packages;
+  online = o;
+  song = s.nowPlaying;
+  if (!saveTimer) prefs = f;
+  if (view === 'addon') try { fields = (await api('GET', '/v1/addons/' + encodeURIComponent(open) + '/settings')).fields; } catch (x) { fields = []; }
+  draw();
+}
+async function follow() {
+  for (;;) try {
+    if (!since) { since = (await api('GET', '/v1/state')).seq; await load(); }
+    const r = await api('GET', '/v1/events/poll?since=' + since + '&timeoutMs=20000');
+    since = r.lastSeq;
+    let again = r.reset;
+    for (const e of r.events) {
+      if (e.type === 'commandResult' && waiting[e.id]) { delete waiting[e.id]; say(e.message || (e.ok ? 'Saved' : 'That did not work')); again = true; }
+      if (e.type === 'activeChanged' || (e.type === 'stateChanged' && (e.changed.includes('addons') || e.changed.includes('preferences') || (view === 'addons' && e.changed.includes('nowPlaying'))))) again = true;
+    }
+    /* Do not take away what somebody is typing. */
+    const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
+    if (again && !typing) await load();
+  } catch (x) {
+    since = 0;
+    main.replaceChildren(el('h1', {}, 'Quint is not answering'), quiet('Trying again. If it was restarted, open this page again.'));
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
+}
+for (const [id, name] of PAGES) document.getElementById('nav').append(button(name, async () => {
+  await go(id);
+  /* A console without internet keeps its store, so a failure is only shown in the text. */
+  if ((id === 'store' || id === 'quint') && !online.read && !working()) api('POST', '/v1/online/refresh', {}).catch(() => {});
+}, '', { id: 'tab-' + id }));
+follow();
+</script>
+</body>
+</html>
