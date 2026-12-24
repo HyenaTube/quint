@@ -11,7 +11,7 @@ extern int web_port;
 
 struct request {
     int fd;
-    char method[16], path[512], query[4096], host[128], origin[256], action[256], callback[512], sid[96], nt[64], range[64], agent[160];
+    char method[16], path[512], query[4096], host[128], origin[256], action[256], callback[512], sid[96], nt[64], range[64], agent[160], via[INET_ADDRSTRLEN];
     char peer[INET_ADDRSTRLEN], self[INET_ADDRSTRLEN]; /* the sender, and our address as it sees it */
     char *body;
     size_t len;
@@ -54,3 +54,5 @@ void cast_stop(void);
 void dlna_start(void);
 void dlna_stop(void);
 int dlna_request(struct request *r);         /* 1 when the path was one of its own */
+void dlna_front(const char *name);           /* the addon Cast is there and shows itself for both of us */
+const char *dlna_state(int state);

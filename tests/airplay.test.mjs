@@ -16,7 +16,7 @@ let core, phone, cast, lines;
 before(async () => {
   core = await startCore();
   inLinux('mkdir -p "$1/addons/cast"; printf "{\\"id\\":\\"cast\\"}" > "$1/addons/cast/addon.json"; : > "$1/addons/cast/addon.elf"', core.dir);
-  cast = linux(`CAST_PORT=${port} exec "$HOME/ps5-build/music-bridge/addon-cast" "$1"`, [core.dir], ['ignore', 'pipe', 'inherit']);
+  cast = linux(`PIP_PORT=1 CAST_PORT=${port} exec "$HOME/ps5-build/music-bridge/addon-cast" "$1"`, [core.dir], ['ignore', 'pipe', 'inherit']);
   cast.text = '';
   cast.stdout.on('data', (d) => { cast.text += d; });
   cast.ended = new Promise((ok) => cast.once('exit', ok));

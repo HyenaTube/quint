@@ -30,6 +30,17 @@ button[aria-pressed=true]{border-color:var(--on);color:var(--on)}
 #tv{position:relative;aspect-ratio:16/9;border-radius:10px;background:var(--bg);border:1px solid var(--line);overflow:hidden;touch-action:none}
 #win{position:absolute;background:var(--on);border-radius:5px;cursor:grab;touch-action:none}
 #grip{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 60%,#06121f 60%);border-radius:0 0 5px 0}
+/* Inside the settings of Quint, on the TV. */
+.in{--bg:#12151a;font-size:22px}
+.in main{max-width:none;padding:0;gap:28px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start}
+.in h1{display:none}
+.in section{gap:18px;padding:24px}
+.in #window{grid-column:1;grid-row:1/span 2}
+.in label,.in small,.in .times,.in #state{font-size:20px}
+.in button{min-height:58px}
+.in input[type=range]{height:32px}
+.in #grip{width:44px;height:44px}
+@media(max-width:900px){.in main{grid-template-columns:minmax(0,1fr)}.in #window{grid-row:auto}}
 </style>
 <main>
 <h1>PS5 Picture-in-Picture</h1>
@@ -55,7 +66,7 @@ button[aria-pressed=true]{border-color:var(--on);color:var(--on)}
   <label><span>Subtitle size <b id="ss_t"></b></span><input type="range" id="ss" min="50" max="250" step="10"></label>
   <label><span>Subtitle delay <b id="sd_t"></b></span><input type="range" id="sd" min="-10000" max="10000" step="100"></label>
 </section>
-<section>
+<section id="window">
   <div id="tv" aria-hidden="true"><div id="win"><i id="grip"></i></div></div>
   <small>Drag the window to move it, and its dark corner to resize it.</small>
   <div class="row" id="corners">
@@ -150,6 +161,10 @@ $("corners").onclick = e => e.target.dataset.c && call("place", { corner: e.targ
 $("aud").onchange = e => call("track", { kind: "audio", id: +e.target.value });
 $("sub").onchange = e => call("track", { kind: "subtitles", id: +e.target.value });
 const from = new URLSearchParams(location.search).get("url"); if (from) $("url").value = from;
+if (parent !== window) {
+  document.body.className = "in";
+  new ResizeObserver(() => parent.postMessage({ height: document.querySelector("main").getBoundingClientRect().height + 8 }, "*")).observe(document.querySelector("main"));
+}
 call("status"); setInterval(() => document.hidden || call("status"), 1000);
 </script>
 </html>

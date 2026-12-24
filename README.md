@@ -68,8 +68,9 @@ It takes the place of a hidden station and changes only the running game, not it
 
 1. Install **Picture-in-Picture** and start a game. The window only shows over a game or app, not on the home screen.
 2. In an app on your phone that casts, pick **PS5 Picture-in-Picture**, or the name from **Settings** with "Video" behind it.
-3. Place, size, sound track, subtitles and more are on the addon's page in **My addons**. The address of a remote for your phone is there too: it can jump in the video and drag the window.
+3. On the addon's page in **My addons** you drag the window where you want it, resize it, jump in the video, and choose sound and subtitles. That page opens only on the PS5.
 
+- **With Cast installed too**, phones show one PS5 for DLNA: music goes to the music card, video to the window. Each addon also works alone.
 - **DLNA is the better way** if the app has it: the PS5 gets the original file with its subtitles and fonts.
 - **VLC 3** casts, but never sends subtitles.
 - **Google Cast** only works in apps that do not ask for a certificate from Google. Chrome, YouTube and protected (DRM) streams do not work.

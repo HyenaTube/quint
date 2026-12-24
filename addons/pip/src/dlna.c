@@ -103,7 +103,7 @@ static void description(struct request *r) {
         "<deviceType>" U "device:MediaRenderer:1</deviceType><friendlyName>");
     text_xml(&t, name);
     text_add(&t, "</friendlyName><manufacturer>ps5-pip</manufacturer><modelName>ps5-pip</modelName><modelNumber>" PIP_VERSION "</modelNumber>"
-        "<UDN>uuid:%s</UDN><dlna:X_DLNADOC>DMR-1.50</dlna:X_DLNADOC><presentationURL>http://%s:%d/</presentationURL><serviceList>", uuid, r->self, web_port);
+        "<UDN>uuid:%s</UDN><dlna:X_DLNADOC>DMR-1.50</dlna:X_DLNADOC><serviceList>", uuid);
     for (int i = 0; i < 3; i++)
         text_add(&t, "<service><serviceType>%s</serviceType><serviceId>urn:upnp-org:serviceId:%s</serviceId><SCPDURL>/dlna/%s.xml</SCPDURL><controlURL>/dlna/%s</controlURL><eventSubURL>/dlna/%s/events</eventSubURL></service>",
                  SERVICE[i].type, SERVICE[i].id, SERVICE[i].path, SERVICE[i].path, SERVICE[i].path);
@@ -177,6 +177,8 @@ static void clock_text(double s, char *o, size_t n) {
 static const char *transport(int state) {
     return state == PIP_PLAYING ? "PLAYING" : state == PIP_PAUSED ? "PAUSED_PLAYBACK" : state == PIP_LOADING || state == PIP_BUFFERING ? "TRANSITIONING" : set.url[0] ? "STOPPED" : "NO_MEDIA_PRESENT";
 }
+
+const char *dlna_state(int state) { return transport(state); }
 
 static void start_set(double at) {
     char *url = malloc(sizeof set.url), *title = malloc(sizeof set.title), *subs = malloc(sizeof set.subs);
@@ -389,6 +391,30 @@ int dlna_request(struct request *r) {
 
 static int ssdp = -1;
 
+/* The addon Cast shows itself for both of us as long as it says so. Also hidden for the first seconds, so
+ * that phones do not list us for a moment before it has found us. */
+static struct { pthread_mutex_t lock; double until; char name[160]; } front = {.lock = PTHREAD_MUTEX_INITIALIZER};
+static double seconds(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
+void dlna_front(const char *name) {
+    pthread_mutex_lock(&front.lock);
+    front.until = seconds() + 8;
+    snprintf(front.name, sizeof front.name, "%s", name);
+    pthread_mutex_unlock(&front.lock);
+}
+static int hidden(void) {
+    pthread_mutex_lock(&front.lock);
+    const int is = seconds() < front.until;
+    pthread_mutex_unlock(&front.lock);
+    return is;
+}
+int pip_front(char *out, size_t n) {
+    pthread_mutex_lock(&front.lock);
+    const int is = seconds() < front.until && front.name[0];
+    if (is) snprintf(out, n, "%s", front.name);
+    pthread_mutex_unlock(&front.lock);
+    return is;
+}
+
 /* Our address on the way to `to`. */
 static int own_address(const struct sockaddr_in *to, char *o, socklen_t n) {
     const int fd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -428,16 +454,22 @@ static int ssdp_open(void) {
     if (bind(fd, (struct sockaddr *)&a, sizeof a)) { perror("dlna: port 1900"); close(fd); return -1; }
     if (setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &q, sizeof q)) { perror("dlna: group"); close(fd); return -1; }
     setsockopt(fd, IPPROTO_IP, IP_MULTICAST_TTL, &ttl, sizeof ttl);
-    const struct timeval tv = {5, 0};
+    const struct timeval tv = {1, 0};
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     return fd;
 }
 static void *ssdp_thread(void *arg) {
     (void)arg;
     time_t last = 0;
+    int away = 1;
     while (!web_quit) {
         if (ssdp < 0) { if ((ssdp = ssdp_open()) < 0) { sleep(15); continue; } last = 0; }
-        if (time(NULL) - last > 300) { last = time(NULL); announce("alive"); }
+        if (hidden() != away) {
+            away = !away;
+            if (away) announce("byebye"); else last = 0;
+            web_log("dlna: %s", away ? "the addon Cast shows itself for both" : "shows itself");
+        }
+        if (!away && time(NULL) - last > 300) { last = time(NULL); announce("alive"); }
         char b[2048], st[256] = "", ip[32], nt[96], usn[192], m[768];
         struct sockaddr_in from;
         socklen_t fl = sizeof from;
@@ -447,7 +479,7 @@ static void *ssdp_thread(void *arg) {
             continue;
         }
         b[n] = 0;
-        if (strncmp(b, "M-SEARCH", 8)) continue;
+        if (away || strncmp(b, "M-SEARCH", 8)) continue;
         for (char *l = strstr(b, "\r\n"); l; l = strstr(l + 2, "\r\n"))
             if (!strncasecmp(l + 2, "st:", 3)) sscanf(l + 5, " %255[^\r\n]", st);
         if (own_address(&from, ip, sizeof ip)) continue;
@@ -462,6 +494,7 @@ static void *ssdp_thread(void *arg) {
 }
 
 void dlna_start(void) {
+    front.until = seconds() + 4;
     /* Always the same name for this console, so that apps remember it. */
     char host[128] = "ps5";
     uint64_t h = 14695981039346656037ull;

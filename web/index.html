@@ -75,6 +75,7 @@ label, .label { font-size: 24px; font-weight: 600; }
 .track::after { content: ""; position: absolute; left: 18px; right: 18px; top: 119px; height: 2px; background: var(--line); }
 .track i { position: absolute; left: 34px; width: 4px; background: var(--amber); z-index: 1; }
 .track b { position: absolute; left: 10px; width: 52px; height: 22px; margin-top: -11px; border-radius: 11px; background: var(--text); z-index: 2; }
+#own iframe { display: block; width: 100%; height: 900px; border: 0; }
 #note { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); max-width: min(1000px, 90vw); background: var(--text); color: var(--ground); border-radius: 14px; padding: 16px 28px; z-index: 3; }
 #note:empty { display: none; }
 @media (max-width: 800px) { body { padding: 24px 20px 120px; font-size: 18px; } header { margin-bottom: 32px; } .about .art { width: 120px; height: 120px; } h1 { font-size: 30px; } .shelf { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 24px 18px; } .eq { flex-basis: 100%; gap: 6px; } .presets { flex: 1 1 100%; grid-template-columns: 1fr 1fr; } .eq button, .track { width: 56px; } .track::before, .track i { left: 26px; } .track b { left: 4px; width: 48px; } }
@@ -87,6 +88,7 @@ label, .label { font-size: 24px; font-weight: 600; }
   <nav id="nav" aria-label="Pages"></nav>
 </header>
 <main id="main"></main>
+<section id="own" hidden></section>
 <div id="note" role="status"></div>
 <script>
 'use strict';
@@ -163,6 +165,7 @@ function fieldLine(f, i) {
     const r = await api('POST', '/v1/addons/' + encodeURIComponent(open) + '/settings', value === undefined ? { key: f.key } : { key: f.key, value });
     waiting[r.id] = f;
   };
+  if (f.type === 'page') return null;
   if (f.type === 'info') return el('div', { className: 'line' }, el('div', { className: 'what' }, el('p', { className: 'label' }, f.label), f.help ? quiet(f.help) : null, el('p', { className: 'info' + (f.key === 'code' ? ' code' : '') }, f.value || '')));
   if (f.type === 'button') return line(f.help ? f.label : '', f.help, button(f.label, () => send(), /^log in/i.test(f.label) ? 'main' : ''));
   if (f.type === 'toggle') return line(f.label, f.help, flip(id, f.value, () => send(!f.value)), id);
@@ -271,8 +274,21 @@ function draw() {
   const body = view === 'store' ? storePage() : view === 'sound' ? soundPage() : view === 'quint' ? quintPage() : addon ? addonPage(addon)
     : [list.length ? shelf(list) : el('section', {}, el('h1', {}, 'No addons yet'), el('p', { style: 'margin: 10px 0 24px' }, 'An addon brings its own music: YT Music, Spotify, radio, or your phone.'), button('Open the store', () => go('store'), 'main'))];
   main.replaceChildren(...body.filter(Boolean));
+  showOwn(addon && addon.enabled && addon.running ? fields.find((f) => f.type === 'page') : null);
   if (focused) { const again = [...main.querySelectorAll('button, input, select')].filter((b) => keyOf(b) === focused); if (again.length === 1) again[0].focus(); }
 }
+/* A page of the addon itself. It stays outside of main: drawn again it would start over, under the user's hand. */
+const own = document.getElementById('own');
+function showOwn(f) {
+  const now = own.firstChild;
+  own.hidden = !f;
+  if (now && f && now.dataset.from === f.value) return;
+  own.replaceChildren(...(f ? [el('iframe', { src: f.value, title: f.label, sandbox: 'allow-scripts allow-same-origin allow-forms', 'data-from': f.value })] : []));
+}
+addEventListener('message', (e) => {
+  const now = own.firstChild, h = e.data && e.data.height;
+  if (now && e.source === now.contentWindow && h > 0 && h < 10000) now.style.height = Math.ceil(h) + 'px';
+});
 async function load() {
   const [a, p, o, s, f] = await Promise.all([api('GET', '/v1/addons'), api('GET', '/v1/packages'), api('GET', '/v1/online'), api('GET', '/v1/state'), api('GET', '/v1/preferences')]);
   addons = a.addons;
@@ -298,6 +314,7 @@ async function follow() {
     if (again && !typing) await load();
   } catch (x) {
     since = 0;
+    showOwn(null);
     main.replaceChildren(el('h1', {}, 'Quint is not answering'), quiet('Trying again. If it was restarted, open this page again.'));
     await new Promise((ok) => setTimeout(ok, 2000));
   }

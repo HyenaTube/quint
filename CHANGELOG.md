@@ -3,6 +3,8 @@
 ## Not released yet
 
 - **Picture-in-Picture**, a new addon: cast video from your phone into a small window over the game, with subtitles.
+- **Cast** and Picture-in-Picture show as one PS5 in DLNA apps: music goes to the card, video to the window. Neither needs the other.
+- An addon can show a page of its own in its settings. Picture-in-Picture uses it to drag and resize the window.
 
 ## 0.5.1
 

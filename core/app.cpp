@@ -793,7 +793,7 @@ Response App::putSettings(Context& c) {
         const std::string where = "fields[" + std::to_string(i) + "]";
         Reader f(list->items()[i], where, error);
         f.text("key", true, 64);
-        f.choice("type", {"text", "password", "toggle", "choice", "button", "info"});
+        f.choice("type", {"text", "password", "toggle", "choice", "button", "info", "page"});
         f.text("label", true, 200);
         f.text("help", false, 1000);
         const Json* t = f.out.find("type");
@@ -801,6 +801,12 @@ Response App::putSettings(Context& c) {
         // A password never leaves the addon: only whether there is one.
         if (type == "toggle" || type == "password") f.boolean("value", type == "toggle");
         else if (type != "button") f.text("value", type != "info", 1000, true);
+        // A page of the addon itself, shown in ours: only one that this console serves.
+        if (const Json* v = f.out.find("value"); type == "page" && v && v->isString()) {
+            const std::string& u = v->string();
+            const auto port = u.rfind("http://127.0.0.1:", 0) == 0 ? u.find_first_not_of("0123456789", 17) : std::string::npos;
+            if (port == std::string::npos || port == 17 || port > 22 || u[port] != '/') return invalid(where + ".value is not an address on this console");
+        }
         if (type == "choice") f.texts("options", 50, 200);
         if (!f.finish()) return invalid(error);
         if (!keys.insert(f.out.find("key")->string()).second) return invalid(where + ".key is used twice");
@@ -828,7 +834,7 @@ Response App::postSetting(Context& c) {
     for (const auto& f : a->second.settings) if (key && key->isString() && f.find("key")->string() == key->string()) field = &f;
     if (!field) return invalid("key is not a setting of this addon");
     const std::string type = field->find("type")->string();
-    if (type == "info") return invalid("this field cannot be changed");
+    if (type == "info" || type == "page") return invalid("this field cannot be changed");
     std::string error;
     Reader r(c.body, "", error);
     r.text("key", true, 64);

@@ -131,17 +131,7 @@ int pip_start(const char *dir) {
     return pthread_create(&server, NULL, serve_all, NULL);
 }
 
-void pip_address(char *out, size_t n) {
-    char ip[INET_ADDRSTRLEN] = "";
-    struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(1900)};
-    socklen_t l = sizeof a;
-    inet_pton(AF_INET, "239.255.255.250", &a.sin_addr);
-    const int fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (!connect(fd, (struct sockaddr *)&a, sizeof a) && !getsockname(fd, (struct sockaddr *)&a, &l) && a.sin_addr.s_addr) inet_ntop(AF_INET, &a.sin_addr, ip, sizeof ip);
-    close(fd);
-    out[0] = 0;
-    if (ip[0]) snprintf(out, n, "http://%s:%d", ip, web_port);
-}
+void pip_address(char *out, size_t n) { snprintf(out, n, "http://127.0.0.1:%d/", web_port); }
 
 int pip_asked_to_end(void) { return web_quit; }
 

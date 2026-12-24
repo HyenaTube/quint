@@ -379,6 +379,20 @@ static void api(struct request *r, const char *what) {
         if (!arg(r, "kind", b, sizeof b)) { reply_error(r, 400, "kind is audio or subtitles"); return; }
         player_track(b[0] == 'a' ? 'a' : 's', (int)number(r, "id", -1));
     }
+    else if (!strcmp(what, "front")) {
+        /* No text of a video in here: it may be cut in the middle of a character. */
+        char n[160], j[256];
+        struct pip_status *s = malloc(sizeof *s);
+        if (!s) return;
+        arg(r, "name", n, sizeof n);
+        dlna_front(n);
+        player_status(s);
+        const int k = snprintf(j, sizeof j, "{\"front\":true,\"transport\":\"%s\",\"failed\":%s,\"positionMs\":%lld,\"durationMs\":%lld,\"volume\":%d}\n",
+                               dlna_state(s->state), s->state == PIP_FAILED ? "true" : "false", (long long)(s->position * 1000), (long long)(s->duration * 1000), s->volume);
+        free(s);
+        reply(r, 200, "application/json", NULL, j, (size_t)k);
+        return;
+    }
     else if (!strcmp(what, "quit")) { web_quit = 1; }
     else { reply_error(r, 404, "no such call"); return; }
     if (web_quit) { shutdown(listener, SHUT_RDWR); reply(r, 200, "application/json", NULL, "{\"ok\":true}\n", 12); return; }
@@ -394,7 +408,7 @@ int web_private_peer(uint32_t a) {
 static void header(struct request *r, const char *line) {
     static const struct { const char *name; size_t at, n; } H[] = {
 #define F(name, f) {name, offsetof(struct request, f), sizeof ((struct request *)0)->f}
-        F("host:", host), F("origin:", origin), F("soapaction:", action), F("callback:", callback), F("sid:", sid), F("nt:", nt), F("range:", range), F("user-agent:", agent),
+        F("host:", host), F("origin:", origin), F("soapaction:", action), F("callback:", callback), F("sid:", sid), F("nt:", nt), F("range:", range), F("user-agent:", agent), F("x-quint-peer:", via),
 #undef F
     };
     for (size_t i = 0; i < sizeof H / sizeof *H; i++) {
@@ -451,6 +465,10 @@ static void *serve(void *arg_) {
         if (!strncasecmp(l, "expect: 100", 11)) send_all(fd, "HTTP/1.1 100 Continue\r\n\r\n", 25);
         if (e) *e = '\r';
     }
+    /* The addon Cast passes on what a phone asked: "127.0.0.1" in it means the phone. */
+    const int here = !strcmp(r->peer, "127.0.0.1");
+    struct in_addr real;
+    if (here && r->via[0] && inet_pton(AF_INET, r->via, &real) == 1) snprintf(r->peer, sizeof r->peer, "%s", r->via);
     if (want > 65536) { reply_error(r, 400, "too long"); goto out; }
     if (!(r->body = calloc(1, want + 1))) goto out;
     if (got > want) got = want;
@@ -466,8 +484,10 @@ static void *serve(void *arg_) {
     snprintf(r->path, sizeof r->path, "%s", target);
     if (foreign(r)) reply_error(r, 403, "not from another web page");
     else if (dlna_request(r)) ;
+    /* Phones only need what casting takes. The page and its calls are for the console itself. */
+    else if (!here) reply_error(r, 403, "only on the console");
     else if (!strncmp(r->path, "/api/", 5)) api(r, r->path + 5);
-    else if (!strcmp(r->path, "/")) reply(r, 200, "text/html; charset=utf-8", NULL, pip_page, (size_t)(pip_page_end - pip_page));
+    else if (!strcmp(r->path, "/")) reply(r, 200, "text/html; charset=utf-8", "Content-Security-Policy: frame-ancestors http://127.0.0.1:*\r\n", pip_page, (size_t)(pip_page_end - pip_page));
     else reply_error(r, 404, "no such page");
 out:
     if (r) free(r->body);

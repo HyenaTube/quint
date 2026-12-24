@@ -18,7 +18,7 @@ before(async () => {
   lanUrl = `http://127.0.0.1:${await new Promise((ok) => lan.stdout.once('data', (d) => ok(Number(String(d)))))}`;
   inLinux('for i in subsonic cast; do mkdir -p "$1/addons/$i"; printf "{\\"id\\":\\"$i\\"}" > "$1/addons/$i/addon.json"; : > "$1/addons/$i/addon.elf"; done', core.dir);
   programs = ['subsonic', 'cast'].map((n) => {
-    const p = linux(`CAST_PORT=${castPort} exec "$HOME/ps5-build/music-bridge/addon-${n}" "$1"`, [core.dir], ['ignore', 'pipe', 'inherit']);
+    const p = linux(`PIP_PORT=1 CAST_PORT=${castPort} exec "$HOME/ps5-build/music-bridge/addon-${n}" "$1"`, [core.dir], ['ignore', 'pipe', 'inherit']);
     p.text = '';
     p.stdout.on('data', (d) => { p.text += d; });
     p.ended = new Promise((ok) => p.once('exit', ok));

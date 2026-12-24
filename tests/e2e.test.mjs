@@ -211,6 +211,12 @@ test('settings: the addon describes them, the page changes them', async () => {
   for (const wrong of [{ key: 'none', value: 'x' }, { key: 'code', value: 'x' }, { key: 'hq', value: 'x' }, { key: 'where', value: 'c' }, { key: 'login', value: 'x' }, { key: 'user' }]) await assert.rejects(post(wrong), { status: 422 }, JSON.stringify(wrong));
   await assert.rejects(addon.api.put('/v1/settings', { fields: [{ key: 'p', type: 'password', label: 'P', value: 'secret' }] }), { status: 422 });
   await assert.rejects(addon.api.put('/v1/settings', { fields: [fields[0], fields[0]] }), { status: 422 });
+  // A page of the addon: only from this console, and nothing to change.
+  const page = (value) => addon.api.put('/v1/settings', { fields: [...fields, { key: 'page', type: 'page', label: 'Page', value }] });
+  for (const wrong of ['http://192.168.1.9/', 'http://127.0.0.1:80@192.168.1.9/', 'http://127.0.0.1:/', 'http://127.0.0.1:8766', 'https://127.0.0.1:8766/', 'javascript:alert(1)']) await assert.rejects(page(wrong), { status: 422 }, wrong);
+  await page('http://127.0.0.1:8766/');
+  await assert.rejects(core.admin.post('/v1/addons/mock/settings', { key: 'page', value: 'http://127.0.0.1:8767/' }), { status: 422 });
+  await addon.api.put('/v1/settings', { fields });
   await assert.rejects(core.card.post('/v1/commands', { type: 'setting', key: 'user', value: 'x' }), { status: 422 });
   const { seq } = await core.admin.get('/v1/state');
   await post({ key: 'user', value: 'me' });

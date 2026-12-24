@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Video from a phone in a small window over the running game: a target for DLNA and Google Cast, with a
-// remote for the phone's browser. No source of music, so it is not in the card. The player and everything
+// page to move and resize it that opens only on the console. No source of music, so it is not in the card. The player and everything
 // phones reach is in src/ (C); this part is the settings page and the connection to the core.
 //
 // Listens on the home network: TCP 8766 (or up to 8769) and 8009, UDP 1900 and 5353. It answers only
-// private addresses, and no web page from elsewhere.
+// private addresses, and no web page from elsewhere; all but casting only the console itself.
 #include <cmath>
 
 #include "../common/addon.hpp"
@@ -51,6 +51,8 @@ struct Scale {
 };
 static const std::vector<Scale> scales = {
     {"size", "Size", "Of the width of the screen.", " %", {15, 20, 25, 33, 40, 50, 60, 75, 100}, 1, [](const pip_status& s) { return s.size; }, [](int v) { player_place(-1, v, -1); }},
+    {"across", "Left to right", "Where the window is: 0 is all the way left.", " %", {0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100}, 1, [](const pip_status& s) { return s.x; }, [](int v) { player_move(v, -1); }},
+    {"down", "Top to bottom", "0 is all the way up.", " %", {0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100}, 1, [](const pip_status& s) { return s.y; }, [](int v) { player_move(-1, v); }},
     {"opacity", "Opacity", "Less lets the game shine through.", " %", {20, 30, 40, 50, 60, 70, 80, 90, 100}, 1, [](const pip_status& s) { return s.opacity; }, [](int v) { player_place(-1, -1, v); }},
     {"volume", "Volume of the video", "", " %", {0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100}, 1, [](const pip_status& s) { return s.volume; }, [](int v) { player_volume(v); }},
     {"subsSize", "Size of the subtitles", "", " %", {50, 75, 100, 125, 150, 200, 250}, 1, [](const pip_status& s) { return s.subs_size; }, [](int v) { player_subs_look(-1, v, subsDelay()); }},
@@ -62,7 +64,8 @@ static const char* const corners[] = {"Top left", "Top right", "Bottom left", "B
 class Page {
 public:
     // What the page shows now; sent only when it is not what the core has.
-    Json fields() const {
+    // Quint can show our own page since 0.5.2; before that, everything is a field of its own.
+    Json fields(bool own) const {
         const auto sp = std::make_unique<pip_status>();
         pip_status& s = *sp;
         player_status(&s);
@@ -83,12 +86,19 @@ public:
         std::string what = states[s.state];
         if (there) what += ": " + title;
         if (*s.problem) what += "\n" + clean(s.problem, 250);
+        const std::string how = "Start a game, then pick " + (pip_front(b, sizeof b) ? "\"" + clean(b, 100) + "\" in an app that casts to DLNA, or \"" + name + "\" for Google Cast. The addon Cast shares its place in the list and keeps the music." :
+            "\"" + name + "\" in an app that casts to DLNA or Google Cast.") + " Not every app offers it: some, such as YouTube, want a device certified by Google.";
+        if (own) {
+            add(field("how", "info", "Cast to it"), how);
+            add(field("page", "page", "Video and window"), std::string(at));
+            return list;
+        }
         add(field("status", "info", "Now"), what);
         if (s.state == PIP_PLAYING || s.state == PIP_BUFFERING) list.push(field("pause", "button", "Pause"));
         if (s.state == PIP_PAUSED) list.push(field("play", "button", "Play"));
         if (there) list.push(field("stop", "button", "Stop"));
-        add(field("how", "info", "Cast to it"), "Start a game, then pick \"" + name + "\" in an app that casts to DLNA or Google Cast. Not every app offers it: some, such as YouTube, want a device certified by Google.");
-        add(field("remote", "info", "Remote for your phone", "Open this address in the phone's browser to jump in the video, or to drag the window where you want it."), std::string(*at ? at : "No network"));
+        add(field("how", "info", "Cast to it"), how);
+        add(field("remote", "info", "Page to drag the window", "Opens only in the browser of this PS5."), std::string(at));
         for (const char kind : {'a', 's'}) {
             std::vector<std::string> names;
             std::string on = "Off";
@@ -167,25 +177,22 @@ static bool serve(const std::function<bool()>& stop) {
     if (api.call("GET", "/v1/state", Json(), out) != 200) return true;
     std::uint64_t since = std::uint64_t(out.find("seq")->number());
     const Page page;
+    bool own = !std::getenv("PIP_FIELDS");  // a test on the PC of what an older Quint gets
     // The name set in Quint. The addon Cast has the same one, so this one says what it is.
     const auto rename = [&] {
         Json s;
         const Json* n = api.call("GET", "/v1/status", Json(), s) == 200 ? s.find("deviceName") : nullptr;
         pip_rename(n && n->isString() ? (clean(n->string(), 40) + " Video").c_str() : "PS5 Picture-in-Picture");
     };
-    const auto enabled = [&] {
-        Json l;
-        if (admin.call("GET", "/v1/addons", Json(), l) == 200)
-            for (const auto& a : l.find("addons")->items()) if (text(a, "id") == ID) return a.find("enabled")->boolean();
-        return true;
-    };
     rename();
     std::puts("pip ready");
     while (!stop()) {
         Json form = Json::object();
-        form.set("fields", page.fields());
+        form.set("fields", page.fields(own));
         if (const std::string now = form.dump(); now != sent) {
-            if (!accepted(api.call("PUT", "/v1/settings", form, out), out, "the settings")) return true;
+            const int answer = api.call("PUT", "/v1/settings", form, out);
+            if (own && answer == 422) { own = false; continue; }
+            if (!accepted(answer, out, "the settings")) return true;
             sent = now;
         }
         const int status = api.call("GET", "/v1/events/poll?since=" + std::to_string(since) + "&timeoutMs=700", Json(), out);
@@ -206,8 +213,7 @@ static bool serve(const std::function<bool()>& stop) {
             api.call("POST", "/v1/commands/" + text(e, "id") + "/result", result, none);
         }
         if (named) rename();
-        // Off means that phones no longer find it. The core starts the program again when it is turned on.
-        if (look && !enabled()) { api.call("DELETE", std::string("/v1/addons/") + ID, Json(), out); return false; }
+        if (look && turnedOff(admin, ID)) { api.call("DELETE", std::string("/v1/addons/") + ID, Json(), out); return false; }
     }
     api.call("DELETE", std::string("/v1/addons/") + ID, Json(), out);
     return true;

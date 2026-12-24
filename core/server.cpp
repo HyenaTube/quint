@@ -288,7 +288,7 @@ bool Server::nextRequest(Connection& c) {
         if (!text.empty()) {
             c.out += "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + std::to_string(text.size()) +
                 "\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
-                "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' http: https:; frame-ancestors 'none'\r\n" +
+                "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' http: https:; frame-src http://127.0.0.1:*; frame-ancestors 'none'\r\n" +
                 (keepAlive ? "" : "Connection: close\r\n") + "\r\n" + text;
             if (!keepAlive) c.closing = true;
             return keepAlive;
