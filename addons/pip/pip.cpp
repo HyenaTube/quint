@@ -113,8 +113,6 @@ public:
             for (const int v : steps) names.push_back(x.name(v));
             choice(x.key, x.label, x.help, names, x.name(now));
         }
-        add(field("source", "text", "Nuvio and Stremio", std::string("Optional. Add the addresses of the add-ons you get your streams from, one at a time. Then add ") + (*at ? at : "the address of the remote") + "/addon/manifest.json in the app: streams named \"PS5 PiP\" play here."), "");
-        for (int i = 0; addon_host(i, b, sizeof b); ++i) list.push(field(("drop" + std::to_string(i)).c_str(), "button", "Remove " + clean(b, 100)));
         return list;
     }
 
@@ -136,11 +134,7 @@ public:
             const auto at = std::find(corners, corners + 5, v);
             if (at != corners + 5) player_place(int(at - corners), -1, -1);
             else if (s.corner <= 4) return "no such place";
-        } else if (key == "source") {
-            if (v.empty()) return "Type an address first";
-            if (addon_add(v.c_str())) return "That is not the address of an add-on, or there are 12 already";
-        } else if (key.rfind("drop", 0) == 0 && key.size() > 4) addon_remove(std::atoi(key.c_str() + 4));
-        else {
+        } else {
             const auto x = std::find_if(scales.begin(), scales.end(), [&](const Scale& c) { return key == c.key; });
             if (x == scales.end()) return "no such setting";
             char* end = nullptr;

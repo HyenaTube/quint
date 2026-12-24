@@ -30,7 +30,6 @@ button[aria-pressed=true]{border-color:var(--on);color:var(--on)}
 #tv{position:relative;aspect-ratio:16/9;border-radius:10px;background:var(--bg);border:1px solid var(--line);overflow:hidden;touch-action:none}
 #win{position:absolute;background:var(--on);border-radius:5px;cursor:grab;touch-action:none}
 #grip{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 60%,#06121f 60%);border-radius:0 0 5px 0}
-summary{cursor:pointer;font-weight:600}
 </style>
 <main>
 <h1>PS5 Picture-in-Picture</h1>
@@ -67,18 +66,6 @@ summary{cursor:pointer;font-weight:600}
   <label><span>Picture delay <b id="sync_t"></b></span><input type="range" id="sync" min="-500" max="500" step="10"></label>
   <small>Change the delay only if your TV or headset is late: to the right shows the picture later.</small>
 </section>
-<section><details id="nuvio">
-  <summary>Nuvio and Stremio add-on (optional)</summary>
-  <div style="display:grid;gap:12px;margin-top:12px">
-  <small>1. Add the addresses of the add-ons you get your streams from (the same ones as in Nuvio).</small>
-  <form id="add" style="display:grid;gap:10px">
-    <label>Add-on address<input type="text" id="addon" placeholder="https://…/manifest.json" required autocomplete="off" autocapitalize="off"></label>
-    <button>Add</button>
-  </form>
-  <div id="addons" style="display:grid;gap:8px"></div>
-  <small>2. Add this address in Nuvio under Add-ons. Streams named “PS5 PiP” then play here.</small>
-  <input type="text" id="own" readonly aria-label="Address for Nuvio">
-  </div></details></section>
 </main>
 <script>
 const $ = i => document.getElementById(i), held = {};
@@ -162,22 +149,6 @@ document.querySelectorAll("[data-by]").forEach(b => b.onclick = () => call("seek
 $("corners").onclick = e => e.target.dataset.c && call("place", { corner: e.target.dataset.c });
 $("aud").onchange = e => call("track", { kind: "audio", id: +e.target.value });
 $("sub").onchange = e => call("track", { kind: "subtitles", id: +e.target.value });
-async function addons(body) {
-  try {
-    const j = await (await fetch("/api/addons", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {})).json();
-    if (!j.ok) return alert(j.error);
-    $("own").value = j.address;
-    $("addons").replaceChildren(...j.addons.map((n, i) => {
-      const d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("button");
-      d.style = "display:flex;justify-content:space-between;align-items:center;gap:8px"; s.style.overflowWrap = "anywhere"; s.textContent = n; b.textContent = "Remove"; b.type = "button"; b.onclick = () => addons({ remove: i });
-      d.append(s, b); return d;
-    }));
-    if (body?.add) $("addon").value = "";
-  } catch { $("own").value = ""; }
-}
-$("add").onsubmit = e => { e.preventDefault(); addons({ add: $("addon").value.trim() }); };
-$("own").onclick = e => e.target.select();
-addons();
 const from = new URLSearchParams(location.search).get("url"); if (from) $("url").value = from;
 call("status"); setInterval(() => document.hidden || call("status"), 1000);
 </script>

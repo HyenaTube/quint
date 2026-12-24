@@ -97,16 +97,6 @@ test('every setting reaches the player, and is kept', { skip }, async () => {
   await until('kept', async () => /size 37 .* subs 0 150 -1500/.test(inLinux('cat "$1/addons/pip/settings.txt"', core.dir)));
 });
 
-test('add-ons for Nuvio, without their keys', { skip }, async () => {
-  assert.equal((await set('source', 'nonsense')).ok, false);
-  assert.ok((await set('source', 'https://streams.example/SECRET/manifest.json')).ok);
-  const f = await until('listed', async () => { const x = await fields(); return x.drop0 && x; });
-  assert.equal(f.drop0.label, 'Remove streams.example');
-  assert.ok(!JSON.stringify(f).includes('SECRET'));
-  assert.ok((await set('drop0')).ok);
-  await until('gone', async () => !(await fields()).drop0);
-});
-
 test('the name set in Quint', { skip }, async () => {
   const seen = async () => /<friendlyName>(.*?)</.exec(await (await fetch(`${web}/dlna/device.xml`)).text())[1];
   assert.equal(await seen(), 'PS5 Picture-in-Picture');

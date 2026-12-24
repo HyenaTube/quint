@@ -10,11 +10,10 @@ cd "$root/addons/pip"
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 warn=(-Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-function -D_GNU_SOURCE)
 cxx=(-std=c++20 -Wall -Wextra -Wshadow -Wconversion -Werror)
-src=(player av1 subs web dlna cast addon start)
+src=(player av1 subs web dlna cast start)
 { echo .section .rodata
   while read -r name file; do printf '.balign 16\n.global %s, %s_end\n%s: .incbin "%s"\n%s_end: .byte 0\n' $name $name $name "$file" $name; done <<L
 pip_page $PWD/web/index.html
-pip_card $PWD/web/card.mp4
 pip_font $font
 L
 } > "$work/data.S"

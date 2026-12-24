@@ -379,19 +379,6 @@ static void api(struct request *r, const char *what) {
         if (!arg(r, "kind", b, sizeof b)) { reply_error(r, 400, "kind is audio or subtitles"); return; }
         player_track(b[0] == 'a' ? 'a' : 's', (int)number(r, "id", -1));
     }
-    else if (!strcmp(what, "addons")) {
-        char *u = malloc(2048);
-        struct text t = {0};
-        if (u && arg(r, "add", u, 2048) && addon_add(u)) { reply_error(r, 400, "that is not the address of an add-on"); free(u); return; }
-        free(u);
-        if (number(r, "remove", -1) >= 0) addon_remove((int)number(r, "remove", -1));
-        text_add(&t, "{\"ok\":true,\"address\":\"http://%s:%d/addon/manifest.json\",\"addons\":", r->self, web_port);
-        addon_list(&t);
-        text_add(&t, "}\n");
-        reply(r, 200, "application/json", NULL, t.s, t.n);
-        free(t.s);
-        return;
-    }
     else if (!strcmp(what, "quit")) { web_quit = 1; }
     else { reply_error(r, 404, "no such call"); return; }
     if (web_quit) { shutdown(listener, SHUT_RDWR); reply(r, 200, "application/json", NULL, "{\"ok\":true}\n", 12); return; }
@@ -477,8 +464,7 @@ static void *serve(void *arg_) {
     char *q = strchr(target, '?');
     if (q) { *q = 0; snprintf(r->query, sizeof r->query, "%s", q + 1); }
     snprintf(r->path, sizeof r->path, "%s", target);
-    if (addon_request(r)) ;                 /* open to web apps too: it tells names, no addresses */
-    else if (foreign(r)) reply_error(r, 403, "not from another web page");
+    if (foreign(r)) reply_error(r, 403, "not from another web page");
     else if (dlna_request(r)) ;
     else if (!strncmp(r->path, "/api/", 5)) api(r, r->path + 5);
     else if (!strcmp(r->path, "/")) reply(r, 200, "text/html; charset=utf-8", NULL, pip_page, (size_t)(pip_page_end - pip_page));

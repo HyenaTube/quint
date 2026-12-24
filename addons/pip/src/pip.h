@@ -11,8 +11,3 @@ int pip_start(const char *dir);              /* 0 when phones can find us */
 void pip_address(char *out, size_t n);       /* of the remote; empty without a network */
 int pip_asked_to_end(void);                  /* by a newer copy */
 void pip_end(void);
-
-/* The user's own add-ons for Nuvio and Stremio (addon.c). */
-int addon_add(const char *url);
-void addon_remove(int i);
-int addon_host(int i, char *out, size_t n);  /* 0 when there is no such one */

@@ -41,13 +41,6 @@ const char *json_find(const char *object, const char *key);
 int json_text(const char *value, char *out, size_t n);
 const char *json_skip(const char *s);
 
-/* addon.c */
-void addon_load(void);
-int addon_add(const char *url);
-void addon_remove(int i);
-void addon_list(struct text *t);
-int addon_request(struct request *r);        /* 1 when the path was one of its own */
-
 /* A line in the log, with the time. */
 void web_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 

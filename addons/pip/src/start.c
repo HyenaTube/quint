@@ -124,7 +124,6 @@ int pip_start(const char *dir) {
 #endif
     player_init();
     load();
-    addon_load();
     if (web_start()) { printf("ports %d to %d are taken\n", PIP_PORT, PIP_PORT + PIP_PORTS - 1); return -1; }
     dlna_start();
     cast_start();
