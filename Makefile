@@ -61,6 +61,16 @@ $(patsubst %,$(BUILD)/addon-%,$(RUST) $(HELPER)): $(BUILD)/addon-%: $(RUST_SRC) 
 	bash addons/rust/build.sh pc $* $@
 $(patsubst %,$(BUILD)/addon-%.elf,$(RUST) $(HELPER)): $(BUILD)/addon-%.elf: $(RUST_SRC) | $(BUILD)
 	bash addons/rust/build.sh ps5 $* $@
+# Needs the video libraries (addons/pip/build.sh), and is too big for quint.elf: it comes as a .qnt file of its own.
+PIP_SRC := $(shell find addons/pip -type f) core/json.cpp addons/common/addon.hpp $(wildcard console/inject/*.h) $(HDRS)
+$(BUILD)/addon-pip: $(PIP_SRC) | $(BUILD)
+	bash addons/pip/build.sh pc $@
+$(BUILD)/addon-pip.elf: $(PIP_SRC) | $(BUILD)
+	bash addons/pip/build.sh ps5 $@
+addon-pip: $(BUILD)/addon-pip
+pip: $(BUILD)/addon-pip.elf tools/addons.json addons/icons/pip.png
+	mkdir -p $(BUILD)/store/pip && cp addons/icons/pip.png $(BUILD)/store/pip/icon.png && ln -f $(BUILD)/addon-pip.elf $(BUILD)/store/pip/addon.elf
+	python3 -I -c 'import json,sys; json.dump(dict(json.load(open("tools/addons.json"))["pip"], id="pip", author="Quint"), open(sys.argv[1], "w"))' $(BUILD)/store/pip/addon.json
 # The one file to run on the console (console/quint/main.c).
 quint: $(BUILD)/quint.elf
 $(BUILD)/inject.elf: $(wildcard console/inject/*) | $(BUILD)
@@ -72,4 +82,4 @@ $(BUILD):
 	mkdir -p $@
 clean:
 	rm -f $(BUILD)/voice-test $(BUILD)/ps5mb-core $(BUILD)/unit $(BUILD)/ps5mb-core.elf $(BUILD)/ps5mb-demo $(BUILD)/ps5mb-demo.elf
-.PHONY: quint all unit ps5check clean
+.PHONY: pip addon-pip quint all unit ps5check clean

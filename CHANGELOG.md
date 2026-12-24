@@ -1,5 +1,9 @@
 # Changes
 
+## Not released yet
+
+- **Picture-in-Picture**, a new addon: cast video from your phone into a small window over the game, with subtitles.
+
 ## 0.5.1
 
 - Fixed: the menus sometimes crashed right after Quint started, and then restarted once more.

@@ -27,6 +27,7 @@ Quint adds music sources to the music card of a jailbroken PS5. Each source is a
 | <img src="addons/icons/radio.png" width="48" alt=""> | **Radio** | Thousands of stations by country and genre, with song titles and favourites. No account | New |
 | <img src="addons/icons/gta6.png" width="48" alt=""> | **GTA VI Radio** | Not a source but a place to listen: Quint becomes a station on the radio wheel in GTA VI and plays whatever your other addons play | Works, for game version 01.002.001 |
 | <img src="addons/icons/subsonic.png" width="48" alt=""> | **Network Music** | Your own music from a Subsonic server such as Navidrome (http only) | Tested on a PC only |
+| <img src="addons/icons/pip.png" width="48" alt=""> | **Picture-in-Picture** | Video from your phone in a small window over the game, with subtitles. Comes as its own `.qnt` file | New |
 
 <p align="center">
   <img src="docs/images/addons.png" width="49%" alt="The Quint page with the installed addons">
@@ -63,12 +64,23 @@ Run `quint.elf` again after every restart of the console. Your addons and logins
 
 It takes the place of a hidden station and changes only the running game, not its files. Leonida Enhanced Edition can use the same station: turn off its "Custom radio" (there is a button for it on that page) and start the game again. Don't use it online.
 
+## Video over your game
+
+1. Install **Picture-in-Picture** and start a game. The window only shows over a game or app, not on the home screen.
+2. In an app on your phone that casts, pick **PS5 Picture-in-Picture**, or the name from **Settings** with "Video" behind it.
+3. Place, size, sound track, subtitles and more are on the addon's page in **My addons**. The address of a remote for your phone is there too: it can jump in the video and drag the window.
+
+- **DLNA is the better way** if the app has it: the PS5 gets the original file with its subtitles and fonts.
+- **VLC 3** casts, but never sends subtitles.
+- **Google Cast** only works in apps that do not ask for a certificate from Google. Chrome, YouTube and protected (DRM) streams do not work.
+- FFmpeg and dav1d decode the video, in software: H.264, HEVC, VP9, AV1 and older formats.
+
 ## Good to know
 
 - **One console, one firmware.** Quint has only been tested on a single PS5 with firmware 13.60. It hooks into the system menus, so other firmwares may not work. The menus can crash and restart.
 - **Your account.** The Spotify and YT Music addons are not official apps and may break the services' terms. An account could be blocked; a second one is safer.
 - **Your logins** are stored on the console. Those of Spotify and YT Music are encrypted with a key that belongs to that console.
-- **Your network.** The core listens only inside the console, and Quint itself only asks GitHub for the list of addons and new versions. Addons talk to the services they are for. Cast and Spotify open ports to your home network, because your phone has to find them.
+- **Your network.** The core listens only inside the console, and Quint itself only asks GitHub for the list of addons and new versions. Addons talk to the services they are for. Cast, Picture-in-Picture and Spotify open ports to your home network, because your phone has to find them.
 - **Other people's addons.** You can add their [stores](docs/STORE.md). An addon is a program that can do everything on the console, so only install what you trust.
 
 ## How it works
@@ -103,6 +115,7 @@ On Ubuntu, or Ubuntu in WSL, with clang 18, make, Python 3, the [PS5 payload SDK
 ```bash
 make all unit     # build for the PC and run the C++ tests
 make quint        # build ~/ps5-build/music-bridge/quint.elf
+make pip          # build the addon Picture-in-Picture; see addons/pip/build.sh for its libraries
 npm test          # test against the real core; needs Node 24 and internet
 ```
 
